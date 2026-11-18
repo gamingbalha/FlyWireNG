@@ -128,7 +128,7 @@ test("loud input for 20 s never tips the brain into runaway", { skip: !real && "
 });
 
 test("blocked neurons stay silent and stop propagation", () => {
-  const sim = new Sim(smallNet([[0, 1, 40], [1, 2, 40]], 3));
+  const sim = new Sim(smallNet([[0, 1, 120], [1, 2, 120]], 3));
   sim.setDrive(Uint32Array.of(0), Float32Array.of(500));
   sim.setBlocked(Uint8Array.of(0, 1, 0));
   const sp = sim.step(400); // 200 ms
