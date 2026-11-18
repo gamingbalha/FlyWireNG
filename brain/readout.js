@@ -25,6 +25,7 @@ const DEFAULTS = {
   noiseSteer: 0.2, // steering exploration, smooth over noiseTauSec
   noiseTauSec: 0.5,
   noiseThrottle: 0.15,
+  restless: 4, // pedal exploration x this while standing still (so it can't freeze for good)
   traceTauSec: 0.5,
   baselineTauSec: 0.1,
   statTauSec: 5, // running mean / spread of each DN feature
@@ -108,7 +109,7 @@ export class Readout {
       const k = Math.exp(-0.05 / o.noiseTauSec);
       this.ouS = this.ouS * k + Math.sqrt(1 - k * k) * this._gauss();
       nS = this.ouS * o.noiseSteer;
-      nT = this._gauss() * o.noiseThrottle;
+      nT = this._gauss() * o.noiseThrottle * (speedMs < 0.5 ? o.restless : 1);
     }
     const steer = clamp(meanS + nS, -1, 1);
     const pedal = clamp(meanT + nT, -1, 1);

@@ -100,3 +100,16 @@ test("small negative pedal values do not brake (dead zone)", () => {
   ro.wThrottle.fill(-1);
   assert.ok(ro.act(toy(1), false, 5).brake > 0);
 });
+
+test("a fly standing still explores the pedal harder, so it can't freeze for good", () => {
+  const ro = new Readout(KEYS, { seed: 7 });
+  ro.wThrottle.fill(-0.15); // learned "don't press the pedal"
+  const f = toy(0);
+  let pressedStill = 0, pressedMoving = 0;
+  for (let k = 0; k < 400; k++) {
+    if (ro.act(f, true, 0).throttle > 0.1) pressedStill++;
+    if (ro.act(f, true, 5).throttle > 0.1) pressedMoving++;
+  }
+  assert.ok(pressedStill > 60, `standing: pressed ${pressedStill}/400`);
+  assert.ok(pressedStill > 2 * pressedMoving, `moving: ${pressedMoving}`);
+});
