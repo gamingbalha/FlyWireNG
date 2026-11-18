@@ -17,6 +17,11 @@ export const DEFAULT_PARAMS = Object.freeze({
   // Random background input per neuron (Hz, mV). Off: it drove the central
   // brain into saturation and kept every neuron busy (see TUNING.md).
   bgRate: 0, bgWeight: 0,
+  // Spike-frequency adaptation ("fatigue") – OUR ADDITION, not in Shiu et al.
+  // Each spike lowers the neuron's drive by aInc mV, recovering with tauA ms.
+  // Without it, eye input only reaches the motor neurons by tipping the whole
+  // brain into self-sustained activity (docs/feasibility.md).
+  aInc: 2, tauA: 200,
 });
 
 const EPS = 1e-3; // mV; below this a neuron counts as at rest
@@ -47,6 +52,8 @@ export class Sim {
 
     this.v = new Float32Array(this.n).fill(p.vRest);
     this.g = new Float32Array(this.n);
+    this.a = new Float32Array(this.n); // adaptation (mV)
+    this.decayA = Math.exp(-p.dt / p.tauA);
     this.refUntil = new Int32Array(this.n).fill(-1); // step index until which neuron is refractory
     this.isDriven = new Uint8Array(this.n);
     this.blocked = new Uint8Array(this.n); // 1 = switched off (experiment)
@@ -130,7 +137,8 @@ export class Sim {
   }
 
   _tick() {
-    const { n, v, g, refUntil, isDriven, blocked, indptr, indices, w, ring } = this;
+    const { n, v, g, a, refUntil, isDriven, blocked, indptr, indices, w, ring } = this;
+    const decayA = this.decayA, aInc = this.p.aInc;
     const { vRest, vReset, vTh, bgWeight } = this.p;
     const decayG = this.decayG, kV = this.kV, refSteps = this.refSteps;
     const slots = ring.length;
@@ -191,9 +199,10 @@ export class Sim {
         v[i] = vRest;
       } else if (isDriven[i] === 0) {
         const vi = v[i];
-        const nv = vi + kV * ((vRest - vi) + gi);
+        const nv = vi + kV * ((vRest - vi) + gi - a[i]);
         if (nv >= vTh) {
           v[i] = vReset;
+          a[i] += aInc;
           refUntil[i] = t + refSteps;
           spk[nSpk++] = i;
           keep = 1;
@@ -202,6 +211,8 @@ export class Sim {
           if (dv > EPS || dv < -EPS) { v[i] = nv; keep = 1; } else v[i] = vRest;
         }
       }
+      const ai = a[i];
+      if (ai !== 0) { const na = ai * decayA; if (na > EPS) { a[i] = na; keep = 1; } else a[i] = 0; }
       const ng = gi * decayG;
       if (ng > EPS || ng < -EPS) { g[i] = ng; keep = 1; } else g[i] = 0;
       if (keep === 1) nextAct[nextLen++] = i;

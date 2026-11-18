@@ -144,3 +144,33 @@ test("blocked driven neurons are not forced to spike", () => {
   sim.setBlocked(Uint8Array.of(1));
   assert.equal(sim.step(400).length, 0);
 });
+
+// Spike-frequency adaptation ("fatigue"): our addition, not in Shiu et al.
+function rateOfTarget(params) {
+  const sim = new Sim(smallNet([[0, 1, 120]], 2), params, 1);
+  sim.setDrive(Uint32Array.of(0), Float32Array.of(400));
+  let c = 0;
+  for (const i of sim.step(4000)) if (i === 1) c++; // 2 s
+  return c / 2;
+}
+
+test("fatigue lowers sustained firing", () => {
+  const fresh = rateOfTarget({ ...DEFAULT_PARAMS, aInc: 0 });
+  const tired = rateOfTarget({ ...DEFAULT_PARAMS, aInc: 2, tauA: 200 });
+  assert.ok(fresh > 20, `fresh ${fresh}`);
+  assert.ok(tired < 0.7 * fresh, `fresh ${fresh} tired ${tired}`);
+});
+
+test("fatigue wears off: neurons return to rest and leave the active set", () => {
+  const sim = new Sim(smallNet([[0, 1, 120]], 2), { ...DEFAULT_PARAMS, aInc: 2, tauA: 200 }, 1);
+  sim.setDrive(Uint32Array.of(0), Float32Array.of(400));
+  sim.step(2000);
+  sim.setDrive(new Uint32Array(0), new Float32Array(0));
+  sim.step(6000); // 3 s
+  assert.equal(sim.activeLen, 0);
+  assert.equal(sim.a[1], 0);
+});
+
+test("default params include fatigue", () => {
+  assert.ok(DEFAULT_PARAMS.aInc > 0 && DEFAULT_PARAMS.tauA > 0);
+});
