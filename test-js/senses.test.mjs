@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sensesToDrive, DnFeatures, MAX_RATE } from "../brain/senses.js";
+import { sensesToDrive, DnFeatures, MAX_RATE, BASE_RATE } from "../brain/senses.js";
 
 const roles = {
   eyeL: [0, 1], eyeR: [2, 3], loomL: [4], loomR: [5],
@@ -68,4 +68,10 @@ test("features pool by type and side", () => {
   assert.deepEqual(f.keys, ["DNa02|left", "DNa02|right", "DNb05|left"]);
   assert.ok(Math.abs(v[0] - 50) < 3, `pooled rate ${v[0]}`);
   assert.equal(v[1], 0);
+});
+
+test("at road centre both eyes still see the scene (background rate)", () => {
+  const d = sensesToDrive({ ...base, edgeL: 4, edgeR: 4 }, roles);
+  assert.ok(meanRate(d, roles.eyeL) >= BASE_RATE && BASE_RATE > 0);
+  assert.equal(meanRate(d, roles.eyeL), meanRate(d, roles.eyeR));
 });

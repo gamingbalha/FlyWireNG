@@ -87,3 +87,11 @@ test("speed cap cuts throttle", () => {
   assert.equal(ro.act(toy(0.5), false, SPEED_CAP_MS).throttle, 0);
   assert.ok(ro.act(toy(0.5), false, 1).throttle > 0);
 });
+
+test("small negative pedal values do not brake (dead zone)", () => {
+  const ro = new Readout(KEYS, { seed: 1 });
+  ro.bThrottle = -0.05; ro.wThrottle.fill(0);
+  assert.equal(ro.act(toy(0), false, 5).brake, 0);
+  ro.wThrottle.fill(-1);
+  assert.ok(ro.act(toy(1), false, 5).brake > 0);
+});

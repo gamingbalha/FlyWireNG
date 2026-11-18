@@ -10,6 +10,7 @@
 export const BIAS_STEER_MAX = 0.05;
 export const BIAS_THROTTLE_MAX = 0.05; // too little to move the car on its own
 export const SPEED_CAP_MS = 35 / 3.6;
+export const BRAKE_DEADZONE = 0.2; // small negative pedal values coast, not brake
 export const MEMORY_VERSION = 1;
 
 export class MemoryError extends Error {}
@@ -82,7 +83,7 @@ export class Readout {
     this.noiseS = steer - meanS;
     this.noiseT = pedal - meanT;
     let throttle = Math.max(0, pedal);
-    const brake = Math.max(0, -pedal);
+    const brake = Math.max(0, -pedal - BRAKE_DEADZONE);
     if (speedMs >= SPEED_CAP_MS) throttle = 0;
     this._explored = explore;
     return { steer, throttle, brake };

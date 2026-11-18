@@ -3,6 +3,9 @@
 // summarised as features for the learned readout.
 
 export const MAX_RATE = 100; // Hz, highest input rate (docs/feasibility.md)
+// The eyes always see the scene: background rate on both sides, so the brain
+// has ongoing activity even in the middle of the road.
+export const BASE_RATE = 40; // Hz
 export const EDGE_RANGE = 4; // m: an edge further away than this is not "seen"
 export const AHEAD_RANGE = 0.5; // rad: road bending this much = full extra drive
 export const AHEAD_SHARE = 0.5; // extra drive for the bend, share of MAX_RATE
@@ -12,10 +15,10 @@ const clamp01 = (x) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0);
 
 /** Eye and looming rates (Hz) for one senses message. */
 export function senseRates(s) {
-  const edge = (e) => (Number.isFinite(e) ? MAX_RATE * clamp01(1 - e / EDGE_RANGE) : 0);
+  const edge = (e) => (Number.isFinite(e) ? (MAX_RATE - BASE_RATE) * clamp01(1 - e / EDGE_RANGE) : 0);
   const bend = MAX_RATE * AHEAD_SHARE * clamp01(Math.abs(s.aheadAngle) / AHEAD_RANGE);
-  const left = Math.min(MAX_RATE, edge(s.edgeL) + (s.aheadAngle < 0 ? bend : 0));
-  const right = Math.min(MAX_RATE, edge(s.edgeR) + (s.aheadAngle > 0 ? bend : 0));
+  const left = Math.min(MAX_RATE, BASE_RATE + edge(s.edgeL) + (s.aheadAngle < 0 ? bend : 0));
+  const right = Math.min(MAX_RATE, BASE_RATE + edge(s.edgeR) + (s.aheadAngle > 0 ? bend : 0));
   const near = clamp01((LOOM_FAR - s.obstacle) / (LOOM_FAR - LOOM_NEAR));
   const loom = MAX_RATE * near * near;
   return { left, right, loom };
