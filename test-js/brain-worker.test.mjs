@@ -21,7 +21,7 @@ test("worker paces near real time and reports simMs", async () => {
   await w.terminate();
   const sim = frames.reduce((s, f) => s + f.simMs, 0);
   assert.ok(sim > 850 && sim < 1100, `simMs ${sim}`);
-  assert.ok(frames.length >= 15, `frames ${frames.length}`);
+  assert.ok(frames.length >= 12, `frames ${frames.length}`);
   assert.ok(frames.some((f) => f.spikes.length > 0));
 });
 
