@@ -126,3 +126,21 @@ test("loud input for 20 s never tips the brain into runaway", { skip: !real && "
     }
   }
 });
+
+test("blocked neurons stay silent and stop propagation", () => {
+  const sim = new Sim(smallNet([[0, 1, 40], [1, 2, 40]], 3));
+  sim.setDrive(Uint32Array.of(0), Float32Array.of(500));
+  sim.setBlocked(Uint8Array.of(0, 1, 0));
+  const sp = sim.step(400); // 200 ms
+  assert.ok(sp.includes(0), "driven neuron should still fire");
+  assert.ok(!sp.includes(1) && !sp.includes(2), "blocked neuron or its target fired");
+  sim.setBlocked(new Uint8Array(3));
+  assert.ok(sim.step(200).includes(2), "unblocked chain should fire within 100 ms");
+});
+
+test("blocked driven neurons are not forced to spike", () => {
+  const sim = new Sim(smallNet([], 1));
+  sim.setDrive(Uint32Array.of(0), Float32Array.of(500));
+  sim.setBlocked(Uint8Array.of(1));
+  assert.equal(sim.step(400).length, 0);
+});

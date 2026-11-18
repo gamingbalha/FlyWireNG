@@ -49,6 +49,7 @@ export class Sim {
     this.g = new Float32Array(this.n);
     this.refUntil = new Int32Array(this.n).fill(-1); // step index until which neuron is refractory
     this.isDriven = new Uint8Array(this.n);
+    this.blocked = new Uint8Array(this.n); // 1 = switched off (experiment)
     this.driveIdx = new Uint32Array(0);
     this.driveProb = new Float32Array(0);
 
@@ -71,6 +72,11 @@ export class Sim {
     this.out = new Uint32Array(4096);
     this.outLen = 0;
     this.rand = mulberry32(seed);
+  }
+
+  /** mask[i] = 1 switches neuron i off: it never spikes and is never driven. */
+  setBlocked(mask) {
+    this.blocked = mask.length === this.n ? Uint8Array.from(mask) : new Uint8Array(this.n);
   }
 
   setDrive(idx, ratesHz) {
@@ -124,7 +130,7 @@ export class Sim {
   }
 
   _tick() {
-    const { n, v, g, refUntil, isDriven, indptr, indices, w, ring } = this;
+    const { n, v, g, refUntil, isDriven, blocked, indptr, indices, w, ring } = this;
     const { vRest, vReset, vTh, bgWeight } = this.p;
     const decayG = this.decayG, kV = this.kV, refSteps = this.refSteps;
     const slots = ring.length;
@@ -161,7 +167,7 @@ export class Sim {
     const dIdx = this.driveIdx, dP = this.driveProb;
     for (let q = 0; q < dIdx.length; q++) {
       const i = dIdx[q];
-      if (refUntil[i] >= t) continue;
+      if (refUntil[i] >= t || blocked[i] === 1) continue;
       if (this.rand() < dP[q]) {
         v[i] = vReset;
         refUntil[i] = t + refSteps;
@@ -181,6 +187,8 @@ export class Sim {
       let keep = 0;
       if (refUntil[i] >= t) {
         keep = 1;
+      } else if (blocked[i] === 1) {
+        v[i] = vRest;
       } else if (isDriven[i] === 0) {
         const vi = v[i];
         const nv = vi + kV * ((vRest - vi) + gi);
