@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Episodes, REWARD } from "../brain/episode.js";
+import { Episodes, REWARD, dangerSide } from "../brain/episode.js";
 
 const S = { edgeL: 2, edgeR: 2, aheadAngle: 0, obstacle: 40, speed: 5, onRoad: true, crashed: false, progress: 0.25 };
 
@@ -79,4 +79,21 @@ test("restore from memory continues counting", () => {
   e.update({ ...S, crashed: true }, 0.05);
   assert.equal(e.stats().episodes, 8);
   assert.equal(e.stats().best, 88);
+});
+
+test("getting stuck is punished; standing slow costs a little", () => {
+  const e = new Episodes();
+  const slow = e.update({ ...S, speed: 0.1, progress: 0 }, 0.05).reward;
+  assert.ok(Math.abs(slow - REWARD.slowPerSec * 0.05) < 1e-9);
+  let u;
+  for (let k = 0; k < 200; k++) { u = e.update({ ...S, speed: 0.1, progress: 0 }, 0.05); if (u.ended) break; }
+  assert.equal(u.ended, "stuck");
+  assert.ok(u.reward <= REWARD.stuck);
+});
+
+test("danger side: + when the right edge is close, - when the left is, 0 in the middle", () => {
+  assert.equal(dangerSide({ ...S, edgeL: 3, edgeR: 3 }), 0);
+  assert.ok(dangerSide({ ...S, edgeL: 3.5, edgeR: 0.5 }) > 0.5);
+  assert.ok(dangerSide({ ...S, edgeL: 0.5, edgeR: 3.5 }) < -0.5);
+  assert.equal(dangerSide({ ...S, edgeL: -1, edgeR: 9 }), -1);
 });

@@ -25,11 +25,11 @@ test("edge closer on left drives left eye harder, mirrored input mirrors rates",
   assert.equal(meanRate(m, roles.eyeL), meanRate(d, roles.eyeR));
 });
 
-test("road curving right adds right-eye drive only", () => {
+test("road curving right: its outer (left) edge swings in front -> left eye", () => {
   const a = sensesToDrive(base, roles);
   const b = sensesToDrive({ ...base, aheadAngle: 0.3 }, roles);
-  assert.ok(meanRate(b, roles.eyeR) > meanRate(a, roles.eyeR));
-  assert.equal(meanRate(b, roles.eyeL), meanRate(a, roles.eyeL));
+  assert.ok(meanRate(b, roles.eyeL) > meanRate(a, roles.eyeL));
+  assert.equal(meanRate(b, roles.eyeR), meanRate(a, roles.eyeR));
 });
 
 test("obstacle looming: near > far, nothing = 0", () => {

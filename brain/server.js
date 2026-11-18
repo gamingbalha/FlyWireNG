@@ -138,10 +138,12 @@ export async function startServer(opts = {}) {
     if (!state.driving) { state.loop.features.addSpikes(spikes, simMs); return; }
     const out = state.loop.tick(s, spikes, simMs, dt);
     state.lastCtrl = out.ctrl; state.lastReward = out.reward;
-    if (state.dopamine && out.reward !== 0) {
-      const hz = Math.min(200, 400 * Math.abs(out.reward));
-      if (hz >= 5) { state.danList = { list: Uint32Array.from(out.reward > 0 ? roles.danReward : roles.danPunish), hz }; state.danUntil = now + 200; }
+    // make the two dopamine signals visible: PPL1 = side danger, PAM = reward
+    if (state.dopamine) {
+      if (Math.abs(out.side) > 0.1) { state.danList = { list: Uint32Array.from(roles.danPunish), hz: Math.min(200, 200 * Math.abs(out.side)) }; state.danUntil = now + 200; }
+      else if (out.reward > 0.005) { state.danList = { list: Uint32Array.from(roles.danReward), hz: Math.min(200, 2000 * out.reward) }; state.danUntil = now + 200; }
     }
+    state.lastSide = out.side;
     send({ t: "ctrl", seq: s.seq, ...out.ctrl });
   }
 
@@ -215,7 +217,7 @@ export async function startServer(opts = {}) {
     broadcast("frame", {
       spikes: Buffer.from(uniq.buffer).toString("base64"), simMs, counts, dnL, dnR,
       ctrl: state.driving ? state.lastCtrl : null, senses: state.lastSenses, reward: state.lastReward,
-      dopamine: state.readout.lastDopamine ?? 0,
+      dopamine: state.readout.lastDopamine ?? 0, danger: state.lastSide ?? 0,
     });
   }
   const frameTimer = setInterval(() => { if (Date.now() - sseLast > 250) flushFrame(); }, 250);

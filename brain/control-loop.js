@@ -1,6 +1,7 @@
 // One control step every 50 ms: senses -> eye input; DN spikes -> features ->
 // readout -> controls; reward -> dopamine -> learning. No I/O here.
 import { sensesToDrive, DnFeatures } from "./senses.js";
+import { dangerSide } from "./episode.js";
 
 export class ControlLoop {
   constructor({ roles, readout, episodes, onReset = () => {}, featureTauMs = 150 }) {
@@ -20,10 +21,11 @@ export class ControlLoop {
   tick(senses, spikes, simMs, dtSec) {
     this.features.addSpikes(spikes, simMs);
     const { reward, ended } = this.episodes.update(senses, dtSec);
-    this.lastReward = reward;
-    if (this.dopamine) this.readout.reward(reward, dtSec);
+    const side = dangerSide(senses);
+    this.lastReward = reward; this.lastSide = side;
+    if (this.dopamine) { this.readout.reward(reward, dtSec); this.readout.punish(side, dtSec); }
     const ctrl = this.readout.act(this.features.vector(), this.readout.learning, senses.speed);
     if (ended) this.onReset(ended);
-    return { ctrl, reward, ended };
+    return { ctrl, reward, side, ended };
   }
 }

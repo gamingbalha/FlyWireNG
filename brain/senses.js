@@ -7,7 +7,7 @@ export const MAX_RATE = 100; // Hz, highest input rate (docs/feasibility.md)
 // has ongoing activity even in the middle of the road.
 export const BASE_RATE = 40; // Hz
 export const EDGE_RANGE = 4; // m: an edge further away than this is not "seen"
-export const AHEAD_RANGE = 0.5; // rad: road bending this much = full extra drive
+export const AHEAD_RANGE = 0.5; // rad: road bending this much = full extra drive (outer edge's eye)
 export const AHEAD_SHARE = 0.5; // extra drive for the bend, share of MAX_RATE
 export const LOOM_NEAR = 5, LOOM_FAR = 40; // m
 
@@ -17,8 +17,10 @@ const clamp01 = (x) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0);
 export function senseRates(s) {
   const edge = (e) => (Number.isFinite(e) ? (MAX_RATE - BASE_RATE) * clamp01(1 - e / EDGE_RANGE) : 0);
   const bend = MAX_RATE * AHEAD_SHARE * clamp01(Math.abs(s.aheadAngle) / AHEAD_RANGE);
-  const left = Math.min(MAX_RATE, BASE_RATE + edge(s.edgeL) + (s.aheadAngle < 0 ? bend : 0));
-  const right = Math.min(MAX_RATE, BASE_RATE + edge(s.edgeR) + (s.aheadAngle > 0 ? bend : 0));
+  // in a bend the OUTER road edge swings in front of the car: a right bend is
+  // seen by the left eye, a left bend by the right eye
+  const left = Math.min(MAX_RATE, BASE_RATE + edge(s.edgeL) + (s.aheadAngle > 0 ? bend : 0));
+  const right = Math.min(MAX_RATE, BASE_RATE + edge(s.edgeR) + (s.aheadAngle < 0 ? bend : 0));
   const near = clamp01((LOOM_FAR - s.obstacle) / (LOOM_FAR - LOOM_NEAR));
   const loom = MAX_RATE * near * near;
   return { left, right, loom };

@@ -6,7 +6,16 @@ export const REWARD = Object.freeze({
   offRoadPerSec: -0.4, // while off the road
   leaveRoad: -1, // once, when leaving the road
   crash: -2,
+  stuck: -2, // once, when a run ends because the car stands still
+  slowPerSec: -0.4, // while slower than END.stuckSpeed
 });
+export const DANGER_M = 2; // m: a road edge closer than this is "danger"
+
+/** + = danger on the right (edge close), - = on the left, 0 = safe; in [-1, 1] */
+export function dangerSide(s) {
+  const d = (e) => (Number.isFinite(e) ? Math.min(1, Math.max(0, 1 - e / DANGER_M)) : 0);
+  return d(s.edgeR) - d(s.edgeL);
+}
 export const END = Object.freeze({ offRoadSec: 2, stuckSec: 5, stuckSpeed: 0.5, maxSec: 120, maxJump: 20 });
 
 const END_TEXT = {
@@ -44,11 +53,12 @@ export class Episodes {
     } else c.offSec = 0;
     c.wasOnRoad = !!s.onRoad;
     c.stillSec = s.speed < END.stuckSpeed ? c.stillSec + dtSec : 0;
+    if (s.speed < END.stuckSpeed) reward += REWARD.slowPerSec * dtSec;
 
     let ended = null;
     if (s.crashed) { ended = "crash"; reward += REWARD.crash; }
     else if (c.offSec >= END.offRoadSec - 1e-9) ended = "offroad";
-    else if (c.stillSec >= END.stuckSec - 1e-9) ended = "stuck";
+    else if (c.stillSec >= END.stuckSec - 1e-9) { ended = "stuck"; reward += REWARD.stuck; }
     else if (c.sec >= END.maxSec - 1e-9) ended = "timeout";
     if (ended) this._finish(ended);
     return { reward, ended };

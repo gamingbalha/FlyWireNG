@@ -51,3 +51,14 @@ test("explore follows learning switch", () => {
   const b = loop.tick(S, Uint32Array.of(4), 50, 0.05).ctrl;
   assert.ok(Math.abs(a.steer - b.steer) < 0.05, "no random exploration when learning is off");
 });
+
+test("side danger reaches the readout as punishment", () => {
+  const loop = make();
+  let got = null;
+  loop.readout.punish = (side) => { got = side; };
+  loop.tick({ ...S, edgeL: 3.5, edgeR: 0.3 }, Uint32Array.of(4), 50, 0.05);
+  assert.ok(got > 0);
+  loop.dopamine = false; got = null;
+  loop.tick({ ...S, edgeL: 3.5, edgeR: 0.3 }, Uint32Array.of(4), 50, 0.05);
+  assert.equal(got, null);
+});
