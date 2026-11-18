@@ -2,15 +2,15 @@
 // spikes and fades with tau ~150 ms (computed on the GPU from its last spike time).
 
 const VS = `#version 300 es
-in vec2 aPos; in float aGroup; in float aLast;
-uniform vec2 uScale; uniform float uNow; uniform float uSize; uniform vec3 uColors[9];
+in vec2 aPos; in float aGroup; in float aLast; in float aBig;
+uniform vec2 uScale; uniform float uNow; uniform float uSize; uniform vec3 uColors[16];
 out vec3 vColor; out float vAlpha;
 void main() {
   gl_Position = vec4(aPos * uScale, 0.0, 1.0);
   float flash = exp(-max(uNow - aLast, 0.0) / 0.15);
   vColor = uColors[int(aGroup + 0.5)];
-  vAlpha = 0.06 + 0.94 * flash;
-  gl_PointSize = uSize * (1.0 + 1.6 * flash);
+  vAlpha = (0.06 + 0.1 * aBig) + 0.94 * flash;
+  gl_PointSize = uSize * (1.0 + 1.6 * flash) * (1.0 + 1.2 * aBig);
 }`;
 
 const FS = `#version 300 es
@@ -37,7 +37,8 @@ function shader(gl, type, src) {
   return s;
 }
 
-export function createRenderer(canvas, pos, groupOf, colors) {
+// big: optional Uint8Array, 1 = draw larger (input, motor and dopamine neurons)
+export function createRenderer(canvas, pos, groupOf, colors, big = null) {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: true, premultipliedAlpha: true });
   if (!gl) throw new Error("WebGL2 nicht verfügbar");
   const prog = gl.createProgram();
@@ -61,11 +62,14 @@ export function createRenderer(canvas, pos, groupOf, colors) {
   };
   attr("aPos", pos, 2, gl.STATIC_DRAW);
   attr("aGroup", Float32Array.from(groupOf), 1, gl.STATIC_DRAW);
+  attr("aBig", big ? Float32Array.from(big) : new Float32Array(groupOf.length), 1, gl.STATIC_DRAW);
   const last = new Float32Array(n).fill(-1e3);
   const lastBuf = attr("aLast", last, 1, gl.DYNAMIC_DRAW);
 
   const u = (name) => gl.getUniformLocation(prog, name);
-  gl.uniform3fv(u("uColors"), new Float32Array(colors.flatMap(hexToRgb)));
+  const pal = colors.flatMap(hexToRgb);
+  while (pal.length < 48) pal.push(0.4, 0.4, 0.4);
+  gl.uniform3fv(u("uColors"), new Float32Array(pal.slice(0, 48)));
 
   // extents of the brain, to fit it into the canvas
   let mx = 0, my = 0;

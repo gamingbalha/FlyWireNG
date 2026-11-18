@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "fliegenhirn", "runtimeExecutable": "node", "runtimeArgs": ["brain/server.js", "--no-browser"], "port": 8770 }
+  ]
+}

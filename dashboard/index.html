@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fliegenhirn fährt</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="stage">
+    <header class="title">
+      <h1>Fliegenhirn fährt</h1>
+      <p class="status" aria-live="off">
+        <span class="chip" id="st-beamng">BeamNG –</span>
+        <span class="chip" id="st-speed">Echtzeit –</span>
+        <span class="chip"><b id="st-spikes">–</b> Spikes/s</span>
+      </p>
+    </header>
+
+    <div class="map">
+      <canvas id="brain" aria-label="Fliegenhirn: jeder Punkt ist ein Neuron, es leuchtet auf, wenn es feuert"></canvas>
+      <p class="badge" id="badge" hidden></p>
+      <ul class="legend" id="legend"></ul>
+    </div>
+
+    <section class="bottom">
+      <div class="thought" aria-live="polite">
+        <h2>Was denkt die Fliege?</h2>
+        <p id="thought">Gehirn wird geladen …</p>
+        <p class="caption" id="thought-caption"></p>
+      </div>
+      <div class="curve">
+        <h2>Lernkurve <span class="muted">– Meter pro Fahrt</span></h2>
+        <canvas id="curve" aria-label="Lernkurve: wie weit die Fliege bei jeder Fahrt kam"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <aside class="panel">
+    <section>
+      <button class="btn primary" id="drive">Fliege übernimmt</button>
+      <div class="row">
+        <button class="btn" id="set-start">Startpunkt setzen</button>
+        <button class="btn" id="reset">Zurück zum Start</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Experimente</h2>
+      <div class="row">
+        <button class="btn toggle" id="learning" aria-pressed="true">Lernen: an</button>
+        <button class="btn toggle" id="dopamine" aria-pressed="true">Dopamin: an</button>
+      </div>
+      <h3>Gehirnregion ausschalten</h3>
+      <div class="chips" id="block" role="radiogroup" aria-label="Gehirnregion ausschalten"></div>
+      <div class="row">
+        <button class="btn" id="new-fly">Neue Fliege</button>
+        <button class="btn" id="load-fly">Erfahrene Fliege laden</button>
+        <button class="btn" id="save-fly">Fliege speichern</button>
+      </div>
+      <div class="confirm" id="confirm" hidden>
+        <p id="confirm-text"></p>
+        <div class="row">
+          <button class="btn primary" id="confirm-yes">Ja</button>
+          <button class="btn" id="confirm-no">Abbrechen</button>
+        </div>
+      </div>
+      <p class="note" id="note" aria-live="polite"></p>
+    </section>
+
+    <section>
+      <h2>Aktivität <span class="muted">– Spikes pro Neuron und Sekunde</span></h2>
+      <ul class="bars" id="bars"></ul>
+    </section>
+
+    <section>
+      <h2>Was weiß die Fliege?</h2>
+      <dl class="stats">
+        <div><dt>Fahrten</dt><dd id="m-episodes">0</dd></div>
+        <div><dt>Übung</dt><dd id="m-practice">0 min</dd></div>
+        <div><dt>Bestweite</dt><dd id="m-best">0 m</dd></div>
+      </dl>
+      <p class="muted small" id="m-name"></p>
+      <ul class="events" id="events"></ul>
+      <h3>Gelernte Lenkung <span class="muted">– Nervenzellen-Typen</span></h3>
+      <div class="steer">
+        <div><h4>→ links</h4><ol id="w-left"></ol></div>
+        <div><h4>→ rechts</h4><ol id="w-right"></ol></div>
+      </div>
+    </section>
+
+    <button class="btn ghost" id="how">Was ist echt, was haben wir hinzugefügt?</button>
+  </aside>
+
+  <dialog class="explain" id="explain">
+    <h2>Was ist echt, was haben wir hinzugefügt?</h2>
+    <ul>
+      <li><b>Echt: die Verschaltung.</b> Alle 139.255 Nervenzellen eines Fliegenhirns und ihre Verbindungen stammen aus FlyWire (Dorkenwald et al. 2024). Jeder Punkt sitzt dort, wo die Zelle im echten Gehirn liegt.</li>
+      <li><b>Echt nachgebaut: das Feuern.</b> Jede Zelle wird wie bei Shiu et al. 2024 berechnet: Sie sammelt Signale und feuert, wenn eine Schwelle erreicht ist.</li>
+      <li><b>Hinzugefügt: Ermüdung.</b> Ohne sie kippt das nachgebaute Gehirn in einen Zustand, in dem alles dauerhaft feuert. Echte Nervenzellen ermüden – die Verschaltung allein enthält das nicht.</li>
+      <li><b>Hinzugefügt: die Augen.</b> Was das Auto „sieht“ (Straßenrand links/rechts, Kurve, Hindernis) wird zu Signalen auf Sehzellen (Mi1, Tm3) und Bewegungsmeldern (LC4, LPLC2). Die Lichtsinneszellen selbst sind in den Daten kaum verbunden.</li>
+      <li><b>Hinzugefügt: Lenkrad und Pedale.</b> Die absteigenden Nervenzellen (Gehirn → Körper) werden über gelernte Gewichte zu Lenkung und Gas. Eine Fliege hat kein Auto – diese Verbindung haben wir gebaut.</li>
+      <li><b>Hinzugefügt: Lernen mit Dopamin.</b> Zwei Signale wie bei echten Dopamin-Zellen: „Gefahr links/rechts“ (PPL1) bringt der Lenkung bei, wegzusteuern; „Vorankommen“ (PAM) belohnt das Gasgeben. Die Dopamin-Zellen im Bild leuchten mit, gelernt wird in der Lenkrad-Verbindung.</li>
+      <li><b>Deutung, keine Gedanken.</b> „Was denkt die Fliege?“ ist unsere Interpretation von dem, was sie gerade wahrnimmt und tut.</li>
+      <li><b>Zeitlupe.</b> Wenn der Laptop das Gehirn nicht in Echtzeit schafft, läuft das Spiel langsamer, damit die Fliege mitkommt.</li>
+    </ul>
+    <form method="dialog"><button class="btn">Schließen</button></form>
+  </dialog>
+
+  <div class="fatal" id="fatal" hidden>
+    <h2>Keine Verbindung zum Fliegenhirn</h2>
+    <p>Bitte <code>Start.bat</code> starten und die Seite neu laden.</p>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
