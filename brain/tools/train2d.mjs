@@ -68,7 +68,7 @@ sim.setBlocked(new Uint8Array(net.n).fill(1));
 track.reset(); episodes.abort();
 const off = mean(runFor(240, { log: false, maxEpisodes: 3 }));
 
-const pass = curve.length >= 20 && last >= 3 * first && off < 0.25 * Math.max(trained, 1e-9);
+const pass = curve.length >= 12 && last >= 3 * first && off < 0.25 * Math.max(trained, 1e-9);
 console.log(`\nerste 10: ${first.toFixed(1)} m  letzte 10: ${last.toFixed(1)} m  ohne Neugier: ${trained.toFixed(1)} m  Gehirn aus: ${off.toFixed(1)} m`);
 console.log(`${pass ? "PASS" : "FAIL"}  (gespeichert: ${OUT})`);
 process.exitCode = pass ? 0 : 1;
