@@ -285,7 +285,23 @@ export async function startServer(opts = {}) {
     res.end(b);
   }
 
+  // only this machine's own pages may talk to the brain (blocks other websites
+  // and DNS rebinding): Host must be localhost, Origin (if sent) must be ours
+  const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+  function isLocal(hostHeader) {
+    if (!hostHeader) return false;
+    const m = /^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/.exec(hostHeader);
+    return !!m && LOCAL_HOSTS.has(m[1].toLowerCase()) && (!m[2] || Number(m[2]) === port);
+  }
+
   async function handle(req, res) {
+    if (!isLocal(req.headers.host)) { res.writeHead(403); return res.end("Nur lokal erreichbar"); }
+    const origin = req.headers.origin;
+    if (origin && origin !== "null") {
+      let ok = false;
+      try { ok = isLocal(new URL(origin).host); } catch {}
+      if (!ok) { res.writeHead(403); return res.end("Fremde Webseite"); }
+    }
     const url = new URL(req.url, "http://x");
     const path = decodeURIComponent(url.pathname);
     if (path === "/events") {
@@ -302,6 +318,7 @@ export async function startServer(opts = {}) {
       return json(res, 200, list);
     }
     if (path === "/api/cmd" && req.method === "POST") {
+      if (!String(req.headers["content-type"] || "").startsWith("application/json")) return json(res, 415, { error: "JSON erwartet" });
       const { cmd, arg } = await readBody(req);
       if (!Object.hasOwn(commands, cmd)) return json(res, 400, { error: `Unbekannter Befehl: ${cmd}` });
       try {

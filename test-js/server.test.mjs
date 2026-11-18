@@ -196,3 +196,25 @@ test("episode end sends reset to BeamNG", async () => {
     assert.ok(bng.got.some((m) => m.t === "reset"));
   } finally { bng.close(); await ctx.srv.close(); }
 });
+
+function rawReq(port, method, path, headers, body) {
+  return new Promise((res, rej) => {
+    const r = http.request({ host: "127.0.0.1", port, method, path, headers }, (resp) => { resp.resume(); resp.on("end", () => res(resp.statusCode)); });
+    r.on("error", rej);
+    if (body) r.write(body);
+    r.end();
+  });
+}
+
+test("commands from other websites or hosts are refused", async () => {
+  const ctx = await boot();
+  try {
+    const body = JSON.stringify({ cmd: "newFly" });
+    const json = { "content-type": "application/json" };
+    assert.equal(await rawReq(ctx.http, "POST", "/api/cmd", { ...json, origin: "https://evil.example" }, body), 403);
+    assert.equal(await rawReq(ctx.http, "POST", "/api/cmd", { ...json, host: "evil.example" }, body), 403);
+    assert.equal(await rawReq(ctx.http, "GET", "/api/status", { host: "evil.example" }), 403);
+    assert.equal(await rawReq(ctx.http, "POST", "/api/cmd", { "content-type": "text/plain" }, body), 415);
+    assert.equal(await rawReq(ctx.http, "POST", "/api/cmd", { ...json, origin: `http://localhost:${ctx.http}` }, body), 200);
+  } finally { await ctx.srv.close(); }
+});
