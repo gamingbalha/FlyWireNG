@@ -12,6 +12,7 @@ import { loadBrainData, ROOT, DATA_DIR } from "./brain-data.js";
 import { Readout, MemoryError } from "./readout.js";
 import { Episodes } from "./episode.js";
 import { ControlLoop } from "./control-loop.js";
+import { nextTimeScale } from "./timescale.js";
 
 export const DEFAULTS = { httpPort: 8770, udpPort: 47100, beamngPort: 47101, disconnectMs: 500 };
 const DASH_DIR = join(ROOT, "dashboard");
@@ -158,6 +159,7 @@ export async function startServer(opts = {}) {
     if (m && m.t === "senses") onSenses(m);
   });
 
+  let lastScaleAt = 0;
   const watchdog = setInterval(() => {
     if (state.beamng && Date.now() - state.lastSensesAt > o.disconnectMs) {
       state.beamng = false; state.prevSensesTime = null;
@@ -165,11 +167,9 @@ export async function startServer(opts = {}) {
       broadcastStatus();
     }
     // slow motion: let BeamNG run as fast as the brain can follow
-    if (state.driving && state.beamng) {
-      const target = Math.max(0.25, Math.min(1, Math.floor(state.speed * state.timeScale * 0.95 * 20) / 20));
-      if (Math.abs(target - state.timeScale) >= 0.1 || (target === 1 && state.timeScale !== 1 && state.speed > 0.98)) {
-        state.timeScale = target; send({ t: "timeScale", value: target }); broadcastStatus();
-      }
+    if (state.driving && state.beamng && Date.now() - lastScaleAt > 1000) {
+      const target = nextTimeScale(state.speed, state.timeScale);
+      if (target !== state.timeScale) { state.timeScale = target; lastScaleAt = Date.now(); send({ t: "timeScale", value: target }); broadcastStatus(); }
     }
   }, 100);
 
@@ -249,7 +249,7 @@ export async function startServer(opts = {}) {
 
   const commands = {
     start() { state.driving = true; state.prevSensesTime = null; state.episodes.abort(); if (!state.trainedIn.includes("beamng")) state.trainedIn = [...state.trainedIn, "beamng"]; },
-    stop() { state.driving = false; send({ t: "release" }); },
+    stop() { state.driving = false; state.timeScale = 1; send({ t: "timeScale", value: 1 }); send({ t: "release" }); },
     reset() { state.episodes.abort(); send({ t: "reset" }); },
     setStart() { send({ t: "setStart" }); },
     learning(v) { state.readout.learning = !!v; },

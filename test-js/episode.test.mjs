@@ -97,3 +97,12 @@ test("danger side: + when the right edge is close, - when the left is, 0 in the 
   assert.ok(dangerSide({ ...S, edgeL: 0.5, edgeR: 3.5 }) < -0.5);
   assert.equal(dangerSide({ ...S, edgeL: -1, edgeR: 9 }), -1);
 });
+
+test("restore drops malformed curve and event entries", () => {
+  const e = new Episodes();
+  e.restore({ stats: { episodes: "x", best: null }, curve: [{ ep: 1, dist: 5, sec: 2, end: "crash" }, null, { dist: "viel" }, 7], events: [{ text: "ok", end: "crash" }, { text: 5 }, "kaputt"] });
+  assert.equal(e.curve.length, 1);
+  assert.equal(e.events.length, 1);
+  assert.equal(e.stats().episodes, 0);
+  assert.equal(e.stats().best, 0);
+});

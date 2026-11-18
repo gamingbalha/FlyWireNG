@@ -14,9 +14,14 @@ local AHEAD = 18               -- m look-ahead for the road bend
 local RAY_MAX, RAY_ANGLE = 40, math.rad(20)
 local SPEED_CAP = 35 / 3.6     -- m/s
 local CTRL_TIMEOUT = 0.5       -- s wall time without controls -> safety stop
+local GIVE_UP = 3              -- s wall time without controls -> hand the car back
+local STANDSTILL = 0.5         -- m/s: below this, never press the brake (arcade
+                               -- gearbox would shift into reverse) – use the parking brake
 local MAX_JUMP = 20            -- m: bigger jumps are teleports, not progress
 
 local udp
+local nextOpenTry = 0
+local function now() return Engine.Platform.getSystemTimeMS() / 1000 end -- wall clock, s
 local acc, simTime, seq = 0, 0, 0
 local lastPos, lastSpeed, lastDamage = nil, 0, 0
 local speedHistory = {}
@@ -24,13 +29,15 @@ local driving, lastCtrlAt, released = false, 0, true
 local startPos, startRot = nil, nil
 
 local function openSocket()
-  if udp then return end
-  udp = socket.udp()
-  if not udp:setsockname('127.0.0.1', OWN_PORT) then
-    log('E', logTag, 'Port ' .. OWN_PORT .. ' belegt – läuft das Spiel zweimal?')
-    udp = nil
+  if udp or now() < nextOpenTry then return end
+  local s = socket.udp()
+  if not s:setsockname('127.0.0.1', OWN_PORT) then
+    s:close()
+    nextOpenTry = now() + 5
+    log('E', logTag, 'Port ' .. OWN_PORT .. ' belegt – läuft noch die Test-Strecke (fake-beamng) oder das Spiel zweimal? Neuer Versuch in 5 s.')
     return
   end
+  udp = s
   udp:settimeout(0)
   log('I', logTag, 'bereit, sende an Gehirn auf Port ' .. BRAIN_PORT)
 end
@@ -82,12 +89,16 @@ local function measure(veh, dt)
     if c2 then s.aheadAngle = signedAngle(fwd, right, horiz(c2 - pos)) end
   end
 
-  if lastPos and (pos - lastPos):length() > MAX_JUMP then s.progress = 0 end
+  local jumped = lastPos ~= nil and (pos - lastPos):length() > MAX_JUMP
+  if jumped then s.progress = 0; speedHistory = {} end
   lastPos = pos
 
-  local origin = pos + up * 1.0 + fwd * 2.0
+  local fwd3 = veh:getDirectionVector():normalized() -- follows the slope
+  local up3 = veh:getDirectionVectorUp():normalized()
+  local right3 = fwd3:cross(up3):normalized()
+  local origin = pos + up3 * 1.0 + fwd3 * 2.0
   for _, a in ipairs({ -RAY_ANGLE, 0, RAY_ANGLE }) do
-    local dir = fwd * math.cos(a) + right * math.sin(a)
+    local dir = fwd3 * math.cos(a) + right3 * math.sin(a)
     local hit = castRayStatic(origin, dir, RAY_MAX)
     if hit and hit < s.obstacle then s.obstacle = hit end
   end
@@ -97,16 +108,17 @@ local function measure(veh, dt)
   local damage = (obj and obj.damage) or 0
   table.insert(speedHistory, speed)
   if #speedHistory > 4 then table.remove(speedHistory, 1) end
-  if damage - lastDamage > 50 or (speedHistory[1] - speed) > 5 then s.crashed = true end
+  if not jumped and (damage - lastDamage > 50 or (speedHistory[1] - speed) > 5) then s.crashed = true end
   lastDamage = damage
   lastSpeed = speed
   return s
 end
 
-local function setInputs(veh, steer, throttle, brake)
+local function setInputs(veh, steer, throttle, brake, parking)
+  if lastSpeed < STANDSTILL then brake = 0 end -- arcade gearbox: brake at standstill = reverse
   veh:queueLuaCommand(string.format(
-    "input.event('steering', %.4f, 2) input.event('throttle', %.4f, 2) input.event('brake', %.4f, 2)",
-    steer, throttle, brake))
+    "input.event('steering', %.4f, 2) input.event('throttle', %.4f, 2) input.event('brake', %.4f, 2) input.event('parkingbrake', %.1f, 2)",
+    steer, throttle, brake, parking or 0))
 end
 
 local function teleportToStart(veh)
@@ -127,7 +139,7 @@ local function handle(msg, veh)
   if m.t == 'ctrl' then
     if not driving then log('I', logTag, 'Fliege übernimmt') end
     if not startPos then storeStart(veh) end
-    driving, released, lastCtrlAt = true, false, os.clock()
+    driving, released, lastCtrlAt = true, false, now()
     local throttle = m.throttle or 0
     if lastSpeed >= SPEED_CAP then throttle = 0 end
     setInputs(veh, m.steer or 0, throttle, m.brake or 0)
@@ -158,8 +170,15 @@ local function onUpdate(dtReal, dtSim)
   end
 
   -- safety stop: brain silent while it was driving
-  if driving and os.clock() - lastCtrlAt > CTRL_TIMEOUT then
-    setInputs(veh, 0, 0, 0.5)
+  if driving then
+    local silent = now() - lastCtrlAt
+    if silent > GIVE_UP then
+      setInputs(veh, 0, 0, 0, 1)
+      driving, released = false, true
+      log('W', logTag, 'Gehirn antwortet nicht – Auto angehalten, du kannst übernehmen')
+    elseif silent > CTRL_TIMEOUT then
+      if lastSpeed > STANDSTILL then setInputs(veh, 0, 0, 0.5, 0) else setInputs(veh, 0, 0, 0, 1) end
+    end
   end
 
   if not dtSim or dtSim <= 0 then return end -- paused: send nothing

@@ -84,9 +84,12 @@ export class Episodes {
 
   restore(m) {
     const st = m?.stats || {};
-    this.total = { episodes: st.episodes | 0, practiceSec: +st.practiceSec || 0, best: +st.best || 0 };
-    this.curve = Array.isArray(m?.curve) ? m.curve.slice() : [];
-    this.events = Array.isArray(m?.events) ? m.events.slice() : [];
+    const num = (x) => (Number.isFinite(+x) && x !== null ? +x : 0);
+    this.total = { episodes: Math.max(0, num(st.episodes) | 0), practiceSec: num(st.practiceSec), best: num(st.best) };
+    const okCurve = (c) => c && typeof c === "object" && Number.isFinite(c.dist) && typeof c.end === "string";
+    const okEvent = (e) => e && typeof e === "object" && typeof e.text === "string";
+    this.curve = Array.isArray(m?.curve) ? m.curve.filter(okCurve) : [];
+    this.events = Array.isArray(m?.events) ? m.events.filter(okEvent) : [];
     this._newRun();
   }
 }

@@ -218,3 +218,15 @@ test("commands from other websites or hosts are refused", async () => {
     assert.equal(await rawReq(ctx.http, "POST", "/api/cmd", { ...json, origin: `http://localhost:${ctx.http}` }, body), 200);
   } finally { await ctx.srv.close(); }
 });
+
+test("stop resets slow motion and tells BeamNG", async () => {
+  const ctx = await boot();
+  const bng = await fakeBeamng(ctx);
+  try {
+    ctx.srv.state.timeScale = 0.45;
+    await cmd(ctx, "stop");
+    await wait(150);
+    assert.equal((await status(ctx)).timeScale, 1);
+    assert.ok(bng.got.some((m) => m.t === "timeScale" && m.value === 1));
+  } finally { bng.close(); await ctx.srv.close(); }
+});
